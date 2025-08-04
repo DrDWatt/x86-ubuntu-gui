@@ -1,0 +1,63 @@
+version: "3.9"
+
+services:
+  x86-desktop:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    platform: linux/amd64                         # forces Intel emulation on Apple silicon/ARM hosts
+    container_name: x86-desktop
+    ports:
+      - "6080:80"     # noVNC in browser → http://localhost:6080
+      - "5901:5901"   # native VNC client
+      - "22:22"       # SSH access (optional)
+    environment:
+      - USER=ubuntu
+      - PASSWORD=${VNC_PASSWORD:-vncpass}
+      - RESOLUTION=${RESOLUTION:-1920x1080}
+      - VNC_COL_DEPTH=${VNC_COL_DEPTH:-24}
+      - VNC_VIEW_ONLY=${VNC_VIEW_ONLY:-false}
+    volumes:
+      # Named volumes (container-only storage)
+      - workspace:/workspace
+      - downloads:/home/ubuntu/Downloads
+      - documents:/home/ubuntu/Documents
+      - desktop:/home/ubuntu/Desktop
+      
+      # Host folder mounts (shared between macOS and container)
+      - ./shared:/home/ubuntu/shared                    # Local shared folder
+      - ~/Desktop:/home/ubuntu/mac-desktop:ro           # macOS Desktop (read-only)
+      - ~/Documents:/home/ubuntu/mac-documents:ro       # macOS Documents (read-only)
+      - ~/Downloads:/home/ubuntu/mac-downloads          # macOS Downloads (read-write)
+      - ~/:/home/ubuntu/mac-home:ro                     # macOS home directory (read-only)
+      
+      # Docker socket mount (enables host Docker access)
+      - /var/run/docker.sock:/var/run/docker.sock       # Host Docker socket
+    restart: unless-stopped
+    privileged: true                                   # Enable Docker-in-Docker
+    security_opt:
+      - seccomp:unconfined
+    shm_size: 2gb
+    
+    # Docker-in-Docker support
+    volumes_from: []
+    tmpfs:
+      - /tmp
+      - /run
+      - /run/lock
+    cap_add:
+      - SYS_ADMIN
+      - NET_ADMIN
+    stdin_open: true
+    tty: true
+
+volumes:
+  workspace:
+    driver: local
+  downloads:
+    driver: local
+  documents:
+    driver: local
+  desktop:
+    driver: local
+

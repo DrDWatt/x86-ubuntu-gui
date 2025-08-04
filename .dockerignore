@@ -1,0 +1,25 @@
+# Git
+.git
+.gitignore
+
+# Documentation
+README.md
+*.md
+
+# Scripts
+start.sh
+stop.sh
+
+# Environment
+.env
+
+# Docker
+docker-compose.yml
+Dockerfile
+
+# Logs
+*.log
+
+# Temporary files
+*.tmp
+*.temp

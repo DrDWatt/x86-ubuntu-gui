@@ -1,0 +1,151 @@
+version: '3.8'
+
+services:
+  # Zookeeper (required for Kafka)
+  zookeeper:
+    image: localhost:5001/confluentinc/cp-zookeeper:latest
+    container_name: zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+    volumes:
+      - zookeeper-data:/var/lib/zookeeper/data
+      - zookeeper-logs:/var/lib/zookeeper/log
+    restart: unless-stopped
+
+  # Kafka
+  kafka:
+    image: localhost:5001/confluentinc/cp-kafka:latest
+    container_name: kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+      - "9094:9094"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_METRIC_REPORTERS: io.confluent.metrics.reporter.ConfluentMetricsReporter
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_CONFLUENT_METRICS_REPORTER_BOOTSTRAP_SERVERS: kafka:29092
+      KAFKA_CONFLUENT_METRICS_REPORTER_TOPIC_REPLICAS: 1
+      KAFKA_CONFLUENT_METRICS_ENABLE: 'true'
+      KAFKA_CONFLUENT_SUPPORT_CUSTOMER_ID: anonymous
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    restart: unless-stopped
+
+  # MongoDB
+  mongo:
+    image: localhost:5001/mongo:latest
+    container_name: mongodb
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password123
+      MONGO_INITDB_DATABASE: appdb
+    volumes:
+      - mongo-data:/data/db
+      - mongo-config:/data/configdb
+    restart: unless-stopped
+
+  # Neo4j Graph Database
+  neo4j:
+    image: localhost:5001/neo4j:latest
+    container_name: neo4j
+    ports:
+      - "7474:7474"  # HTTP
+      - "7687:7687"  # Bolt
+    environment:
+      NEO4J_AUTH: neo4j/password123
+      NEO4J_PLUGINS: '["apoc", "graph-data-science"]'
+      NEO4J_dbms_security_procedures_unrestricted: gds.*,apoc.*
+      NEO4J_dbms_security_procedures_allowlist: gds.*,apoc.*
+    volumes:
+      - neo4j-data:/data
+      - neo4j-logs:/logs
+      - neo4j-import:/var/lib/neo4j/import
+      - neo4j-plugins:/plugins
+    restart: unless-stopped
+
+  # Nexus Repository Manager
+  nexus:
+    image: localhost:5001/sonatype/nexus3:latest
+    container_name: nexus3
+    ports:
+      - "8081:8081"
+    environment:
+      NEXUS_SECURITY_RANDOMPASSWORD: 'false'
+    volumes:
+      - nexus-data:/nexus-data
+    restart: unless-stopped
+
+  # Nginx Web Server
+  nginx:
+    image: localhost:5001/nginx:latest
+    container_name: nginx
+    ports:
+      - "8090:80"
+      - "8443:443"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d
+      - ./nginx/html:/usr/share/nginx/html
+      - nginx-logs:/var/log/nginx
+    restart: unless-stopped
+
+  # Apollo Gateway (GraphQL Federation)
+  apollo-gateway:
+    image: localhost:5001/apollographql/apollo-gateway:latest
+    container_name: apollo-gateway
+    ports:
+      - "4000:4000"
+    environment:
+      NODE_ENV: development
+      APOLLO_KEY: ${APOLLO_KEY:-}
+      APOLLO_GRAPH_REF: ${APOLLO_GRAPH_REF:-}
+    restart: unless-stopped
+
+volumes:
+  # Kafka & Zookeeper
+  zookeeper-data:
+    driver: local
+  zookeeper-logs:
+    driver: local
+  kafka-data:
+    driver: local
+
+  # MongoDB
+  mongo-data:
+    driver: local
+  mongo-config:
+    driver: local
+
+  # Neo4j
+  neo4j-data:
+    driver: local
+  neo4j-logs:
+    driver: local
+  neo4j-import:
+    driver: local
+  neo4j-plugins:
+    driver: local
+
+  # Nexus
+  nexus-data:
+    driver: local
+
+  # Nginx
+  nginx-logs:
+    driver: local
+
+networks:
+  default:
+    name: services-network
+    driver: bridge
