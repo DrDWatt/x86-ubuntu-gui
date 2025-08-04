@@ -32,3 +32,11 @@ logs/
 # Build artifacts
 *.tar
 *.tar.gz
+
+# Large binary files and scanners
+shared/cs-host-scanner
+*.cst.gz
+
+# Binary executables
+*.bin
+*.exe
